@@ -1218,6 +1218,67 @@ async function onCtxCopyName() {
 }
 
 // Export / Import / Copy / Share
+function extractPlainTextFromFragment(root: HTMLElement): string {
+  const BLOCK_TAGS = new Set(['DIV', 'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'BLOCKQUOTE', 'PRE'])
+  let out = ''
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      out += node.textContent ?? ''
+      return
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return
+    const el = node as HTMLElement
+    if (el.tagName === 'BR') {
+      out += '\n'
+      return
+    }
+    const isBlock = BLOCK_TAGS.has(el.tagName)
+    if (isBlock && out.length > 0 && !out.endsWith('\n')) {
+      out += '\n'
+    }
+    el.childNodes.forEach(walk)
+    if (isBlock && out.length > 0 && !out.endsWith('\n')) {
+      out += '\n'
+    }
+  }
+  root.childNodes.forEach(walk)
+  return out
+}
+
+function onEditorCopy(e: ClipboardEvent) {
+  const el = editorRef.value
+  const sel = window.getSelection()
+  if (!el || !sel || sel.rangeCount === 0) return
+  const range = sel.getRangeAt(0)
+  if (range.collapsed || !el.contains(range.commonAncestorContainer)) return
+
+  const wrapper = document.createElement('div')
+  wrapper.appendChild(range.cloneContents())
+  const tokenEls = wrapper.querySelectorAll('.reactive-token')
+  if (tokenEls.length === 0) return
+
+  tokenEls.forEach((tokEl) => {
+    const id = tokEl.getAttribute('data-id')
+    const tok = (id && activeDoc.value) ? activeDoc.value.tokens[id] : null
+    const res = id ? evalResults.get(id) : undefined
+    let valueText = ''
+    if (tok && tok.kind === 'var' && tok.checkboxEnabled && typeof res?.value === 'boolean') {
+      valueText = res.value ? 'true' : 'false'
+    } else if (res && res.formatted !== undefined && res.formatted !== null) {
+      valueText = res.formatted
+    } else if (tok) {
+      valueText = tok.value ?? ''
+    } else {
+      valueText = (tokEl.querySelector('.tok-body')?.textContent ?? tokEl.textContent ?? '').trim()
+    }
+    tokEl.replaceWith(document.createTextNode(valueText))
+  })
+
+  e.preventDefault()
+  e.clipboardData?.setData('text/plain', extractPlainTextFromFragment(wrapper))
+  e.clipboardData?.setData('text/html', wrapper.innerHTML)
+}
+
 async function copyPlainText() {
   const el = editorRef.value
   if (!el) return
@@ -1526,6 +1587,7 @@ onBeforeUnmount(() => {
               @dblclick="onEditorDblClick"
               @keyup="updateFormatState"
               @contextmenu="onEditorContextMenu"
+              @copy="onEditorCopy"
             />
           </div>
         </div>
