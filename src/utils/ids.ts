@@ -5,7 +5,7 @@ export const JS_RESERVED = new Set([
   'super', 'switch', 'this', 'throw', 'true', 'try', 'typeof', 'var', 'void',
   'while', 'with', 'yield', 'await', 'async', 'Math', 'Date', 'JSON', 'Number',
   'String', 'Boolean', 'Array', 'Object', 'Intl', 'parseInt', 'parseFloat',
-  'isNaN', 'isFinite', 'undefined', 'NaN', 'Infinity', 'fetch', 'fetch_text', 'fetch_json'
+  'isNaN', 'isFinite', 'undefined', 'NaN', 'Infinity', 'fetch', 'fetch_text', 'fetch_json', 'rnd'
 ])
 
 export const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/

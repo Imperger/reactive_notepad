@@ -425,7 +425,7 @@ function onPollIntervalInput(raw: string, commit: boolean) {
                 <span class="poll-unit">s</span>
               </div>
             </div>
-            <span class="field-help">Supports <code>Date.now()</code>, <code>fetch_json(url)</code>, <code>fetch_text(url)</code>, and <code>await fetch(...)</code>.</span>
+            <span class="field-help">Supports <code>Date.now()</code>, <code>rnd(len, set)</code>, <code>fetch_json(url)</code>, <code>fetch_text(url)</code>, and <code>await fetch(...)</code>.</span>
           </div>
 
           <div class="field-group">

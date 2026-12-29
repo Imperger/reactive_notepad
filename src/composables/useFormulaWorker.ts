@@ -73,6 +73,53 @@ export function useFormulaWorker() {
         if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + res.statusText);
         return await res.json();
       }
+      function rnd(length = 8, alphabet = 'alnum', literal = false) {
+        const len = Math.max(0, Math.floor(Number(length) || 0));
+        if (len === 0) return '';
+        let chars = String(alphabet ?? 'alnum');
+        if (!literal) {
+          const presets = {
+            num: '0123456789',
+            numbers: '0123456789',
+            digits: '0123456789',
+            lower: 'abcdefghijklmnopqrstuvwxyz',
+            en: 'abcdefghijklmnopqrstuvwxyz',
+            upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+            EN: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+            alpha: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',
+            letters: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',
+            alnum: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
+            hex: '0123456789abcdef',
+            HEX: '0123456789ABCDEF',
+            sym: '!@#$%^&*()-_=+[]{};:,.<>?',
+            symbols: '!@#$%^&*()-_=+[]{};:,.<>?',
+            all: 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+[]{};:,.<>?'
+          };
+          const hasOwn = Object.prototype.hasOwnProperty;
+          if (hasOwn.call(presets, chars)) {
+            chars = presets[chars];
+          } else if (chars.includes('+')) {
+            const parts = chars.split('+').map(p => p.trim());
+            if (parts.length > 1 && parts.every(p => hasOwn.call(presets, p))) {
+              chars = Array.from(new Set(parts.map(p => presets[p]).join(''))).join('');
+            }
+          }
+        }
+        if (!chars) throw new Error('rnd: alphabet cannot be empty');
+        const n = chars.length;
+        const maxValid = Math.floor(0x100000000 / n) * n;
+        const buf = new Uint32Array(1);
+        let out = '';
+        for (let i = 0; i < len; i++) {
+          let val;
+          do {
+            crypto.getRandomValues(buf);
+            val = buf[0];
+          } while (val >= maxValid);
+          out += chars[val % n];
+        }
+        return out;
+      }
       self.onmessage = async function(e) {
         const { jobId, code, looksLikeBody, scopeNames, scopeValues } = e.data;
         const accessed = new Set();
