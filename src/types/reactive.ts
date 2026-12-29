@@ -29,6 +29,7 @@ export interface ReactiveToken {
   sliderMax?: number
   sliderStep?: number
   checkboxEnabled?: boolean
+  refreshButtonEnabled?: boolean
   condRules?: CondRule[]
 }
 

@@ -34,6 +34,7 @@ const emit = defineEmits<{
   (e: 'update-slider', patch: Partial<ReactiveToken>, recompute: boolean, commit: boolean): void
   (e: 'update-checkbox', enabled: boolean): void
   (e: 'update-formula', formula: string, commit: boolean): void
+  (e: 'update-refresh-button', enabled: boolean): void
   (e: 'update-poll', enabled: boolean, intervalSec: number, commit: boolean): void
   (e: 'update-format', format: ValueFormat): void
   (e: 'update-suffix', suffix: string, commit: boolean): void
@@ -425,6 +426,17 @@ function onPollIntervalInput(raw: string, commit: boolean) {
               </div>
             </div>
             <span class="field-help">Supports <code>Date.now()</code>, <code>fetch_json(url)</code>, <code>fetch_text(url)</code>, and <code>await fetch(...)</code>.</span>
+          </div>
+
+          <div class="field-group">
+            <label class="checkbox-label">
+              <input
+                type="checkbox"
+                :checked="!!selectedToken.refreshButtonEnabled"
+                @change="emit('update-refresh-button', ($event.target as HTMLInputElement).checked)"
+              />
+              <span>Show refresh button</span>
+            </label>
           </div>
         </template>
 

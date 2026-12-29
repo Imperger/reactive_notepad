@@ -769,6 +769,48 @@ html, body, #app {
   animation: pollPulse 1.6s ease-in-out infinite;
 }
 
+.reactive-token .tok-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.72;
+  cursor: pointer;
+  flex-shrink: 0;
+  align-self: center;
+  transition: opacity 0.12s, background-color 0.12s;
+}
+
+.reactive-token .tok-refresh-btn:hover {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+[data-theme="dark"] .reactive-token .tok-refresh-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+@keyframes tokSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.reactive-token .tok-refresh-btn.is-spinning {
+  opacity: 1;
+  animation: tokSpin 0.65s linear infinite;
+}
+
 .reactive-token.token-polling.token-error::before {
   background: var(--err-text);
   animation: none;
@@ -879,6 +921,15 @@ html, body, #app {
 
 .reactive-token.dep-downstream[class*="cond-"] {
   box-shadow: 0 0 0 2px var(--dep-down-border);
+}
+
+.reactive-token .tok-body {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 4px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .reactive-token .tok-name {

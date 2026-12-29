@@ -56,6 +56,7 @@ const importInputRef = ref<HTMLInputElement | null>(null)
 const evalResults = reactive(new Map<string, EvalResult>())
 const runtimeDeps = new Map<string, Set<string>>()
 const tokenEvalSeq = new Map<string, number>()
+const refreshingCount = new Map<string, number>()
 const pollTimers = new Map<string, ReturnType<typeof setInterval>>()
 
 const toastMessage = ref<string>('')
@@ -252,21 +253,48 @@ function renderTokenEl(span: HTMLElement, tok: ReactiveToken, res: EvalResult | 
   span.setAttribute('data-id', tok.id)
 
   const displayVal = res?.error ? `#ERR` : (res?.formatted ?? '')
+  const showRefresh = tok.kind === 'formula' && !!tok.refreshButtonEnabled
+  let bodyEl = span.querySelector(':scope > .tok-body') as HTMLElement | null
+  if (!bodyEl) {
+    span.textContent = ''
+    bodyEl = document.createElement('span')
+    bodyEl.className = 'tok-body'
+    span.appendChild(bodyEl)
+  }
+
   if (isCheckbox) {
     const checkedAttr = res?.value ? ' checked' : ''
     const cbHtml = `<input type="checkbox" class="tok-checkbox"${checkedAttr} aria-label="${escapeHtml(tok.name)}" />`
     if (displayMode.value === 'labeled') {
-      span.innerHTML = `${cbHtml}<span class="tok-name">${escapeHtml(tok.name)}</span>`
+      bodyEl.innerHTML = `${cbHtml}<span class="tok-name">${escapeHtml(tok.name)}</span>`
     } else {
-      span.innerHTML = cbHtml
+      bodyEl.innerHTML = cbHtml
     }
   } else if (displayMode.value === 'labeled') {
-    span.innerHTML = `<span class="tok-name">${escapeHtml(tok.name)}</span><span class="tok-eq">=</span><span class="tok-val">${escapeHtml(displayVal)}</span>`
+    bodyEl.innerHTML = `<span class="tok-name">${escapeHtml(tok.name)}</span><span class="tok-eq">=</span><span class="tok-val">${escapeHtml(displayVal)}</span>`
   } else if (displayMode.value === 'formula') {
     const expr = tok.kind === 'formula' ? `= ${tok.formula}` : tok.value
-    span.innerHTML = `<span class="tok-name">${escapeHtml(tok.name)}</span><span class="tok-eq">:</span><span class="tok-val">${escapeHtml(expr)}</span>`
+    bodyEl.innerHTML = `<span class="tok-name">${escapeHtml(tok.name)}</span><span class="tok-eq">:</span><span class="tok-val">${escapeHtml(expr)}</span>`
   } else {
-    span.textContent = displayVal || '""'
+    bodyEl.textContent = displayVal || '""'
+  }
+
+  let btn = span.querySelector(':scope > .tok-refresh-btn') as HTMLButtonElement | null
+  if (showRefresh) {
+    if (!btn) {
+      btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'tok-refresh-btn'
+      btn.title = 'Recalculate formula'
+      btn.textContent = '↻'
+      span.insertBefore(btn, bodyEl)
+    } else if (btn.nextSibling !== bodyEl) {
+      span.insertBefore(btn, bodyEl)
+    }
+    btn.setAttribute('aria-label', `Recalculate ${tok.name}`)
+    btn.classList.toggle('is-spinning', (refreshingCount.get(tok.id) || 0) > 0)
+  } else if (btn) {
+    btn.remove()
   }
 
   span.title = res?.error
@@ -796,6 +824,16 @@ function onUpdateCheckbox(enabled: boolean) {
   scheduleSave()
 }
 
+function onUpdateRefreshButton(enabled: boolean) {
+  const doc = activeDoc.value
+  const tok = selectedTokenId.value ? doc?.tokens[selectedTokenId.value] : null
+  if (!tok) return
+  tok.refreshButtonEnabled = enabled
+  renderInlineTokens(false)
+  history.commitNow(doc)
+  scheduleSave()
+}
+
 function onUpdateFormula(formula: string, commit: boolean) {
   const doc = activeDoc.value
   const tok = selectedTokenId.value ? doc?.tokens[selectedTokenId.value] : null
@@ -994,7 +1032,24 @@ function onEditorClick(e: MouseEvent) {
     const id = tokEl.getAttribute('data-id')
     if (!id) return
     const checkbox = target.closest('.tok-checkbox') as HTMLInputElement | null
+    const refreshBtn = target.closest('.tok-refresh-btn') as HTMLButtonElement | null
     const tok = activeDoc.value?.tokens[id]
+    if (refreshBtn && tok && tok.kind === 'formula') {
+      e.preventDefault()
+      refreshingCount.set(tok.id, (refreshingCount.get(tok.id) || 0) + 1)
+      refreshBtn.classList.add('is-spinning')
+      void recomputeSubset(tok.id, true).finally(() => {
+        const next = (refreshingCount.get(tok.id) || 1) - 1
+        if (next <= 0) {
+          refreshingCount.delete(tok.id)
+          const liveBtn = editorRef.value?.querySelector(`[data-id="${CSS.escape(tok.id)}"] .tok-refresh-btn`)
+          liveBtn?.classList.remove('is-spinning')
+        } else {
+          refreshingCount.set(tok.id, next)
+        }
+      })
+      return
+    }
     if (checkbox && tok && tok.kind === 'var' && tok.checkboxEnabled) {
       const curRes = evalResults.get(id)
       const nextVal = curRes && typeof curRes.value === 'boolean' ? !curRes.value : checkbox.checked
@@ -1456,6 +1511,7 @@ onBeforeUnmount(() => {
         @update-value-type="onUpdateValueType"
         @update-slider="onUpdateSlider"
         @update-checkbox="onUpdateCheckbox"
+        @update-refresh-button="onUpdateRefreshButton"
         @update-formula="onUpdateFormula"
         @update-poll="onUpdatePoll"
         @update-format="onUpdateFormat"
