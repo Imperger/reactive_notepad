@@ -51,6 +51,7 @@ const searchQuery = ref('')
 const nameDraft = ref('')
 const nameError = ref('')
 const formulaTextarea = ref<HTMLTextAreaElement | null>(null)
+const showFormulaHelp = ref(false)
 
 const allTokens = computed(() => props.doc ? Object.values(props.doc.tokens) : [])
 const selectedToken = computed(() => (props.doc && props.selectedTokenId) ? props.doc.tokens[props.selectedTokenId] : null)
@@ -368,7 +369,20 @@ function onPollIntervalInput(raw: string, commit: boolean) {
         <!-- Formula Mode -->
         <template v-else>
           <div class="field-group">
-            <label for="tokenFormulaInput">JavaScript expression or snippet</label>
+            <div class="formula-label-row">
+              <label for="tokenFormulaInput">JavaScript expression or snippet</label>
+              <button
+                type="button"
+                class="formula-help-btn"
+                :class="{ active: showFormulaHelp }"
+                :aria-expanded="showFormulaHelp"
+                title="Helper functions cheat sheet"
+                aria-label="Helper functions cheat sheet"
+                @click="showFormulaHelp = !showFormulaHelp"
+              >
+                ?
+              </button>
+            </div>
             <textarea
               id="tokenFormulaInput"
               ref="formulaTextarea"
@@ -379,7 +393,25 @@ function onPollIntervalInput(raw: string, commit: boolean) {
               placeholder="e.g. price * qty * (1 - discount / 100)"
               @input="emit('update-formula', ($event.target as HTMLTextAreaElement).value, false)"
             />
-            <span class="field-help">Write an expression, or multiple statements using <code>return</code>.</span>
+            <div v-if="showFormulaHelp" class="formula-cheat-sheet" role="region" aria-label="Formula helper functions">
+              <div class="regex-cheat-title">Helper functions</div>
+              <div class="formula-cheat-list">
+                <div class="formula-cheat-item">
+                  <code>fetch_json(url, init?)</code>
+                  <span>Fetch &amp; parse JSON (use with <code>await</code> or directly)</span>
+                </div>
+                <div class="formula-cheat-item">
+                  <code>fetch_text(url, init?)</code>
+                  <span>Fetch response body as plain text</span>
+                </div>
+                <div class="formula-cheat-item">
+                  <code>rnd(len = 8, set = 'alnum', literal = false)</code>
+                  <span>Crypto-random string. Presets: <code>num</code>, <code>lower</code>, <code>upper</code>, <code>alpha</code>, <code>alnum</code>, <code>hex</code>, <code>HEX</code>, <code>sym</code>, <code>all</code> (combine with <code>+</code>). Pass <code>true</code> for literal chars.</span>
+                </div>
+              </div>
+              <div class="formula-cheat-note">Standard JS (<code>await</code>, <code>Date.now()</code>, <code>Math.*</code>) works directly. Use <code>return</code> for multi-line snippets.</div>
+            </div>
+            <span v-else class="field-help">Write an expression, or multiple statements using <code>return</code>.</span>
           </div>
 
           <div class="field-group">
@@ -425,7 +457,6 @@ function onPollIntervalInput(raw: string, commit: boolean) {
                 <span class="poll-unit">s</span>
               </div>
             </div>
-            <span class="field-help">Supports <code>Date.now()</code>, <code>rnd(len, set)</code>, <code>fetch_json(url)</code>, <code>fetch_text(url)</code>, and <code>await fetch(...)</code>.</span>
           </div>
 
           <div class="field-group">
