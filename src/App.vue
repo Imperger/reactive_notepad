@@ -58,6 +58,7 @@ const runtimeDeps = new Map<string, Set<string>>()
 const tokenEvalSeq = new Map<string, number>()
 const refreshingCount = new Map<string, number>()
 const pollTimers = new Map<string, ReturnType<typeof setInterval>>()
+const pollStartedAt = new Map<string, number>()
 
 const toastMessage = ref<string>('')
 let toastTimer: ReturnType<typeof setTimeout> | null = null
@@ -247,10 +248,19 @@ function renderTokenEl(span: HTMLElement, tok: ReactiveToken, res: EvalResult | 
 
   const isCheckbox = tok.kind === 'var' && !!tok.checkboxEnabled && !res?.error && typeof res?.value === 'boolean' && displayMode.value !== 'formula'
   const checkboxClass = isCheckbox ? 'token-checkbox' : ''
+  const showPollProgress = tok.kind === 'formula' && !!tok.pollEnabled && !!tok.pollProgressEnabled
+  const pollProgressClass = showPollProgress ? 'token-poll-progress' : ''
 
-  span.className = `reactive-token ${kindClass} ${errClass} ${selClass} ${pollClass} ${condClass} ${depClass} ${checkboxClass}`.trim().replace(/\s+/g, ' ')
+  span.className = `reactive-token ${kindClass} ${errClass} ${selClass} ${pollClass} ${condClass} ${depClass} ${checkboxClass} ${pollProgressClass}`.trim().replace(/\s+/g, ' ')
   span.setAttribute('contenteditable', 'false')
   span.setAttribute('data-id', tok.id)
+  if (showPollProgress) {
+    const sec = normalizePollIntervalSec(tok.pollIntervalSec)
+    const ms = Math.max(FORMULA_POLL_MIN_SEC * 1000, Math.round(sec * 1000))
+    span.style.setProperty('--poll-duration', `${ms}ms`)
+  } else {
+    span.style.removeProperty('--poll-duration')
+  }
 
   const displayVal = res?.error ? `#ERR` : (res?.formatted ?? '')
   const showRefresh = tok.kind === 'formula' && !!tok.refreshButtonEnabled
@@ -295,6 +305,18 @@ function renderTokenEl(span: HTMLElement, tok: ReactiveToken, res: EvalResult | 
     btn.classList.toggle('is-spinning', (refreshingCount.get(tok.id) || 0) > 0)
   } else if (btn) {
     btn.remove()
+  }
+
+  let pollBar = span.querySelector(':scope > .tok-poll-bar') as HTMLElement | null
+  if (showPollProgress) {
+    if (!pollBar) {
+      pollBar = document.createElement('span')
+      pollBar.className = 'tok-poll-bar'
+      pollBar.setAttribute('aria-hidden', 'true')
+      span.appendChild(pollBar)
+    }
+  } else if (pollBar) {
+    pollBar.remove()
   }
 
   span.title = res?.error
@@ -538,6 +560,16 @@ async function recomputeSubset(rootId: string, flashChanges = false) {
 function clearAllPollTimers() {
   pollTimers.forEach(t => clearInterval(t))
   pollTimers.clear()
+  pollStartedAt.clear()
+}
+
+function restartPollProgressBar(tokId: string, elapsedMs = 0) {
+  const bar = editorRef.value?.querySelector(`[data-id="${CSS.escape(tokId)}"] > .tok-poll-bar`) as HTMLElement | null
+  if (!bar) return
+  bar.style.animation = 'none'
+  void bar.offsetWidth
+  bar.style.animation = ''
+  bar.style.animationDelay = elapsedMs > 0 ? `-${Math.round(elapsedMs)}ms` : '0ms'
 }
 
 function syncPollTimers() {
@@ -548,8 +580,13 @@ function syncPollTimers() {
     if (tok.kind === 'formula' && tok.pollEnabled) {
       const sec = normalizePollIntervalSec(tok.pollIntervalSec)
       const ms = Math.max(FORMULA_POLL_MIN_SEC * 1000, Math.round(sec * 1000))
+      pollStartedAt.set(tok.id, performance.now())
       const timer = setInterval(() => {
         if (!activeDoc.value || !activeDoc.value.tokens[tok.id]) return
+        pollStartedAt.set(tok.id, performance.now())
+        if (activeDoc.value.tokens[tok.id].pollProgressEnabled) {
+          restartPollProgressBar(tok.id, 0)
+        }
         void recomputeSubset(tok.id, true)
       }, ms)
       pollTimers.set(tok.id, timer)
@@ -856,6 +893,23 @@ function onUpdatePoll(enabled: boolean, intervalSec: number, commit: boolean) {
   renderInlineTokens(false)
   if (commit) history.commitNow(doc)
   else history.scheduleSnapshot(() => activeDoc.value)
+  scheduleSave()
+}
+
+function onUpdatePollProgress(enabled: boolean) {
+  const doc = activeDoc.value
+  const tok = selectedTokenId.value ? doc?.tokens[selectedTokenId.value] : null
+  if (!tok) return
+  tok.pollProgressEnabled = enabled
+  renderInlineTokens(false)
+  if (enabled && tok.pollEnabled) {
+    const sec = normalizePollIntervalSec(tok.pollIntervalSec)
+    const ms = Math.max(FORMULA_POLL_MIN_SEC * 1000, Math.round(sec * 1000))
+    const startedAt = pollStartedAt.get(tok.id)
+    const elapsed = startedAt !== undefined ? Math.max(0, performance.now() - startedAt) % ms : 0
+    restartPollProgressBar(tok.id, elapsed)
+  }
+  history.commitNow(doc)
   scheduleSave()
 }
 
@@ -1514,6 +1568,7 @@ onBeforeUnmount(() => {
         @update-refresh-button="onUpdateRefreshButton"
         @update-formula="onUpdateFormula"
         @update-poll="onUpdatePoll"
+        @update-poll-progress="onUpdatePollProgress"
         @update-format="onUpdateFormat"
         @update-suffix="onUpdateSuffix"
         @add-cond-rule="onAddCondRule"

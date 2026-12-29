@@ -816,6 +816,34 @@ html, body, #app {
   animation: none;
 }
 
+.reactive-token.token-poll-progress {
+  position: relative;
+  overflow: hidden;
+}
+
+.reactive-token .tok-poll-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: #10b981;
+  opacity: 0.78;
+  transform-origin: left center;
+  pointer-events: none;
+  animation: pollProgress var(--poll-duration, 1000ms) linear infinite;
+}
+
+.reactive-token.token-error .tok-poll-bar {
+  background: var(--err-text);
+  opacity: 0.65;
+}
+
+@keyframes pollProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
 @keyframes pollPulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(0.8); }

@@ -36,6 +36,7 @@ const emit = defineEmits<{
   (e: 'update-formula', formula: string, commit: boolean): void
   (e: 'update-refresh-button', enabled: boolean): void
   (e: 'update-poll', enabled: boolean, intervalSec: number, commit: boolean): void
+  (e: 'update-poll-progress', enabled: boolean): void
   (e: 'update-format', format: ValueFormat): void
   (e: 'update-suffix', suffix: string, commit: boolean): void
   (e: 'add-cond-rule', defaultTone: CondTone): void
@@ -457,6 +458,14 @@ function onPollIntervalInput(raw: string, commit: boolean) {
                 <span class="poll-unit">s</span>
               </div>
             </div>
+            <label v-if="selectedToken.pollEnabled" class="checkbox-label poll-progress-toggle">
+              <input
+                type="checkbox"
+                :checked="!!selectedToken.pollProgressEnabled"
+                @change="emit('update-poll-progress', ($event.target as HTMLInputElement).checked)"
+              />
+              <span>Show refresh progress bar</span>
+            </label>
           </div>
 
           <div class="field-group">

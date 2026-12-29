@@ -24,6 +24,7 @@ export interface ReactiveToken {
   suffix: string
   pollEnabled?: boolean
   pollIntervalSec?: number
+  pollProgressEnabled?: boolean
   sliderEnabled?: boolean
   sliderMin?: number
   sliderMax?: number
