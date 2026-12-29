@@ -32,6 +32,7 @@ const emit = defineEmits<{
   (e: 'update-value', val: string, commit: boolean): void
   (e: 'update-value-type', vt: ValueType): void
   (e: 'update-slider', patch: Partial<ReactiveToken>, recompute: boolean, commit: boolean): void
+  (e: 'update-checkbox', enabled: boolean): void
   (e: 'update-formula', formula: string, commit: boolean): void
   (e: 'update-poll', enabled: boolean, intervalSec: number, commit: boolean): void
   (e: 'update-format', format: ValueFormat): void
@@ -67,6 +68,10 @@ const filteredTokens = computed(() => {
 
 const isNumericVar = computed(() =>
   !!(selectedToken.value && selectedToken.value.kind === 'var' && selectedRes.value && typeof selectedRes.value.value === 'number' && Number.isFinite(selectedRes.value.value))
+)
+
+const isBooleanVar = computed(() =>
+  !!(selectedToken.value && selectedToken.value.kind === 'var' && selectedRes.value && typeof selectedRes.value.value === 'boolean')
 )
 
 const sliderBounds = computed(() => {
@@ -345,6 +350,17 @@ function onPollIntervalInput(raw: string, commit: boolean) {
                 </label>
               </div>
             </div>
+          </div>
+
+          <div v-if="isBooleanVar || selectedToken.checkboxEnabled" class="field-group checkbox-toggle-group">
+            <label class="checkbox-label">
+              <input
+                type="checkbox"
+                :checked="!!selectedToken.checkboxEnabled"
+                @change="emit('update-checkbox', ($event.target as HTMLInputElement).checked)"
+              />
+              <span>Show as checkbox</span>
+            </label>
           </div>
         </template>
 

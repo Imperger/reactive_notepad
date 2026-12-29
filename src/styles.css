@@ -742,6 +742,23 @@ html, body, #app {
   border-color: var(--fx-border);
 }
 
+.reactive-token.token-checkbox {
+  align-items: center;
+  justify-content: center;
+  min-height: calc(1.45em + 4px);
+  padding: 1px 6px;
+  vertical-align: middle;
+}
+
+.reactive-token .tok-checkbox {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
 .reactive-token.token-polling::before {
   content: '';
   width: 6px;

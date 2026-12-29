@@ -244,12 +244,23 @@ function renderTokenEl(span: HTMLElement, tok: ReactiveToken, res: EvalResult | 
     else if (selRes?.dependents.has(tok.id)) depClass = 'dep-downstream'
   }
 
-  span.className = `reactive-token ${kindClass} ${errClass} ${selClass} ${pollClass} ${condClass} ${depClass}`.trim().replace(/\s+/g, ' ')
+  const isCheckbox = tok.kind === 'var' && !!tok.checkboxEnabled && !res?.error && typeof res?.value === 'boolean' && displayMode.value !== 'formula'
+  const checkboxClass = isCheckbox ? 'token-checkbox' : ''
+
+  span.className = `reactive-token ${kindClass} ${errClass} ${selClass} ${pollClass} ${condClass} ${depClass} ${checkboxClass}`.trim().replace(/\s+/g, ' ')
   span.setAttribute('contenteditable', 'false')
   span.setAttribute('data-id', tok.id)
 
   const displayVal = res?.error ? `#ERR` : (res?.formatted ?? '')
-  if (displayMode.value === 'labeled') {
+  if (isCheckbox) {
+    const checkedAttr = res?.value ? ' checked' : ''
+    const cbHtml = `<input type="checkbox" class="tok-checkbox"${checkedAttr} aria-label="${escapeHtml(tok.name)}" />`
+    if (displayMode.value === 'labeled') {
+      span.innerHTML = `${cbHtml}<span class="tok-name">${escapeHtml(tok.name)}</span>`
+    } else {
+      span.innerHTML = cbHtml
+    }
+  } else if (displayMode.value === 'labeled') {
     span.innerHTML = `<span class="tok-name">${escapeHtml(tok.name)}</span><span class="tok-eq">=</span><span class="tok-val">${escapeHtml(displayVal)}</span>`
   } else if (displayMode.value === 'formula') {
     const expr = tok.kind === 'formula' ? `= ${tok.formula}` : tok.value
@@ -775,6 +786,16 @@ function onUpdateSlider(patch: Partial<ReactiveToken>, recompute: boolean, commi
   scheduleSave()
 }
 
+function onUpdateCheckbox(enabled: boolean) {
+  const doc = activeDoc.value
+  const tok = selectedTokenId.value ? doc?.tokens[selectedTokenId.value] : null
+  if (!tok) return
+  tok.checkboxEnabled = enabled
+  renderInlineTokens(false)
+  history.commitNow(doc)
+  scheduleSave()
+}
+
 function onUpdateFormula(formula: string, commit: boolean) {
   const doc = activeDoc.value
   const tok = selectedTokenId.value ? doc?.tokens[selectedTokenId.value] : null
@@ -967,10 +988,24 @@ function resetTextColor() {
 
 // Editor clicks, double-click snapping & right-click menu
 function onEditorClick(e: MouseEvent) {
-  const tokEl = (e.target as HTMLElement).closest('.reactive-token') as HTMLElement | null
+  const target = e.target as HTMLElement
+  const tokEl = target.closest('.reactive-token') as HTMLElement | null
   if (tokEl) {
     const id = tokEl.getAttribute('data-id')
-    if (id) selectToken(id, false, true)
+    if (!id) return
+    const checkbox = target.closest('.tok-checkbox') as HTMLInputElement | null
+    const tok = activeDoc.value?.tokens[id]
+    if (checkbox && tok && tok.kind === 'var' && tok.checkboxEnabled) {
+      const curRes = evalResults.get(id)
+      const nextVal = curRes && typeof curRes.value === 'boolean' ? !curRes.value : checkbox.checked
+      tok.value = nextVal ? 'true' : 'false'
+      selectToken(id, false, false)
+      void recomputeSubset(tok.id, true)
+      history.commitNow(activeDoc.value)
+      scheduleSave()
+      return
+    }
+    selectToken(id, false, true)
   } else {
     updateFormatState()
   }
@@ -1420,6 +1455,7 @@ onBeforeUnmount(() => {
         @update-value="onUpdateValue"
         @update-value-type="onUpdateValueType"
         @update-slider="onUpdateSlider"
+        @update-checkbox="onUpdateCheckbox"
         @update-formula="onUpdateFormula"
         @update-poll="onUpdatePoll"
         @update-format="onUpdateFormat"
